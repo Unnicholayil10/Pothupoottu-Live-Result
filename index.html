@@ -1091,6 +1091,15 @@ function pushLiveAuto(){
   try{
     if(typeof isAdmin==='undefined' || !isAdmin) return;
     let payload = getLiveData();
+     // FIX: blank inputs on page load must not erase public heading in Firebase.
+     try{
+       if(!payload.malsaram){ let s=localStorage.getItem('kaalapoottu_malsaram')||''; if(s) payload.malsaram=s; }
+       if(!payload.sthalam){ let s=localStorage.getItem('kaalapoottu_sthalam')||''; if(s) payload.sthalam=s; }
+       if(!payload.date){ let s=localStorage.getItem('kaalapoottu_date')||''; if(s) payload.date=s; }
+       let rowsEmpty = !payload.v2 || !payload.v2.some(r=>r && ((r.name||'').trim() || (r.r1||'').toString().trim() || (r.r2||'').toString().trim() || (r.r3||'').toString().trim()));
+       if(!payload.malsaram && !payload.sthalam && !payload.date && rowsEmpty && !window.__livePushedOnce) return;
+       window.__livePushedOnce = true;
+     }catch(e){}
     if(fbDbLive) fbDbLive.ref('kaalapoottu_live').set(payload);
     else fetch(fbCfgLive.databaseURL+'/kaalapoottu_live.json',{method:'PUT',body:JSON.stringify(payload)});
     console.log("Live pushed");
@@ -1104,11 +1113,14 @@ function pullLiveAuto(snap){
     if(!d || !d.v2) return;
     let newStr = JSON.stringify(d.v2);
     let cur = localStorage.getItem('kaalapoottu_v2');
+    // FIX: heading syncs even when table unchanged; blank heading never erases saved heading.
+    try{
+      if(d.malsaram){ localStorage.setItem('kaalapoottu_malsaram', d.malsaram); let mi=document.getElementById('malsaramInput'); if(mi) mi.value=d.malsaram; try{ let cc=(typeof competitions!=='undefined'&&typeof currentId!=='undefined')?competitions.find(c=>c.id==currentId):null; if(cc) cc.malsaram=d.malsaram; }catch(e){} }
+      if(d.sthalam){ localStorage.setItem('kaalapoottu_sthalam', d.sthalam); let si=document.getElementById('sthalamInput'); if(si) si.value=d.sthalam; try{ let cc=(typeof competitions!=='undefined'&&typeof currentId!=='undefined')?competitions.find(c=>c.id==currentId):null; if(cc) cc.sthalam=d.sthalam; }catch(e){} }
+      if(d.date){ localStorage.setItem('kaalapoottu_date', d.date); let di=document.getElementById('dateInput'); if(di) di.value=d.date; try{ let cc=(typeof competitions!=='undefined'&&typeof currentId!=='undefined')?competitions.find(c=>c.id==currentId):null; if(cc) cc.date=d.date; }catch(e){} }
+    }catch(e){}
     if(cur!==newStr){
       localStorage.setItem('kaalapoottu_v2', newStr);
-      if(d.malsaram) localStorage.setItem('kaalapoottu_malsaram', d.malsaram);
-      if(d.sthalam) localStorage.setItem('kaalapoottu_sthalam', d.sthalam);
-      if(d.date) localStorage.setItem('kaalapoottu_date', d.date);
       try{ data = d.v2; }catch(e){}
       if(window.render) render();
       setTimeout(()=>{ if(typeof addWatermarkPerfect==='function') addWatermarkPerfect(); },300);
@@ -1148,7 +1160,7 @@ function loadCompetitions(){
   let bestComp=null;
   if(competitions && competitions.length){
     for(let c of competitions){
-      if(c.data && c.data.length && c.data.some(row=>row.name && row.name.trim()!="")){
+      if((c.data && c.data.length && c.data.some(row=>row.name && row.name.trim()!="")) || (c.malsaram && c.malsaram.trim()!="") || (c.sthalam && c.sthalam.trim()!="") || (c.date && c.date.trim()!="")){
         hasData=true;
         if(!bestComp) bestComp=c;
         if(c.date==="2026-10-18") bestComp=c;
@@ -1165,7 +1177,7 @@ function loadCompetitions(){
     if(savedId) currentId=parseInt(savedId);
   }catch(e){}
   let cur=competitions.find(c=>c.id==currentId);
-  if(!cur || !cur.data || !cur.data.some(r=>r.name && r.name.trim()!="")){
+  if(!cur || !cur.data || (!cur.data.some(r=>r.name && r.name.trim()!="") && !(cur.malsaram && cur.malsaram.trim()) && !(cur.sthalam && cur.sthalam.trim()) && !(cur.date && cur.date.trim()))){
     if(bestComp){
       currentId=bestComp.id;
       cur=bestComp;
@@ -2272,12 +2284,12 @@ document.addEventListener('DOMContentLoaded', ()=>{
       // Increment Firebase count for this competition
       let url = 'https://kalapoottu-pothupoottu-result-default-rtdb.asia-southeast1.firebasedatabase.app/viewer_count_' + compId + '.json';
       fetch(url).then(r=>r.json()).then(cnt=>{
-        let newCnt = (cnt||0)+1;
+        let newCnt = (typeof cnt==='object'&&cnt!==null ? (parseInt(cnt.count??cnt.value??cnt.total??0)||0) : (parseInt(cnt)||0))+1;
         fetch(url, {method:'PUT', body: JSON.stringify(newCnt)});
         // Also update total
         fetch('https://kalapoottu-pothupoottu-result-default-rtdb.asia-southeast1.firebasedatabase.app/viewer_count_total.json')
           .then(r=>r.json()).then(total=>{
-            fetch('https://kalapoottu-pothupoottu-result-default-rtdb.asia-southeast1.firebasedatabase.app/viewer_count_total.json', {method:'PUT', body: JSON.stringify((total||0)+1)});
+            fetch('https://kalapoottu-pothupoottu-result-default-rtdb.asia-southeast1.firebasedatabase.app/viewer_count_total.json', {method:'PUT', body: JSON.stringify((typeof total==='object'&&total!==null ? (parseInt(total.count??total.value??total.total??0)||0) : (parseInt(total)||0))+1)});
           }).catch(()=>{});
       }).catch(()=>{});
     }catch(e){}
@@ -2313,7 +2325,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
           let cnt=await r.json();
           if(typeof isAdmin!=='undefined' && isAdmin){
             badge.style.display='block';
-            badge.textContent='👀 ഈ മത്സരം കണ്ടത്: '+(cnt||0)+' പേർ';
+            let __n=(typeof cnt==='object'&&cnt!==null)?(cnt.count??cnt.value??cnt.total??cnt.views??cnt.viewers??0):cnt; badge.textContent='👀 ഈ മത്സരം കണ്ടത്: '+(parseInt(__n)||0)+' പേർ';
             /* Total removed - only this competition */
           } else {
             badge.style.display='none';
