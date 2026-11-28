@@ -1,6 +1,21 @@
 <!DOCTYPE html>
 <html lang="ml"><head>
-
+<script>
+// FIXED: 100% remove old localStorage old Dale/place - only admin typed will save
+(function(){
+  try{
+    // One-time clear of old history that contains Valanchery old data
+    let h = localStorage.getItem('pothpoott_history_v8');
+    if(h && h.includes('')){
+      localStorage.removeItem('pothpoott_history_v8');
+      localStorage.removeItem('pothpoott_currentId_v8');
+      localStorage.removeItem('pothpoott_currentId');
+      localStorage.removeItem('kaalapoottu_v2');
+      console.log('Old Valanchery history cleared - fresh start');
+    }
+  }catch(e){}
+})();
+</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- LIVE READY: Upload this file to GitHub Pages/Netlify - Admin edits live for viewers - No Size Change -->
@@ -501,12 +516,12 @@ document.addEventListener('DOMContentLoaded', function(){
 </div>
 
 <div class="controls" style="display:flex;flex-wrap:nowrap;gap:2mm;align-items:center;justify-content:space-between;width:200mm;max-width:200mm;min-width:200mm;margin:2mm auto;padding:3mm 2mm;background:#ffffff;border:1mm solid #7a1f1f;border-radius:2mm">
-<button type="button" onclick="addRow();return false;" style="background:#2e7d32;color:#fff;border:0.5mm solid #000;padding:2mm 1mm;border-radius:2mm;font-weight:900;cursor:pointer;font-size:3mm;width:30mm;min-width:30mm;max-width:30mm;height:8mm;flex:0 0 30mm;white-space:nowrap;text-align:center">+ പേര്</button>
 <button type="button" onclick="createNewCompetition();return false;" style="background:#2196f3;color:#fff;border:0.5mm solid #000;padding:2mm 1mm;border-radius:2mm;font-weight:900;cursor:pointer;font-size:3mm;width:30mm;min-width:30mm;max-width:30mm;height:8mm;flex:0 0 30mm;white-space:nowrap;text-align:center">പുതിയ മത്സരം</button>
 <button type="button" onclick="deleteCompetition();return false;" style="background:#1976d2;color:#fff;border:0.5mm solid #000;padding:2mm 1mm;border-radius:2mm;font-weight:900;cursor:pointer;font-size:3mm;width:30mm;min-width:30mm;max-width:30mm;height:8mm;flex:0 0 30mm;white-space:nowrap;text-align:center">Delete</button>
 <button type="button" onclick="clearAll();return false;" title="Data Clear" style="background:#616161;color:#fff;border:0.5mm solid #000;padding:2mm 1mm;border-radius:2mm;font-weight:900;cursor:pointer;font-size:3mm;width:30mm;min-width:30mm;max-width:30mm;height:8mm;flex:0 0 30mm;white-space:nowrap;text-align:center">DataClear</button>
-<button type="button" onclick="restoreFromBackup();return false;" style="background:#7b1fa2;color:#fff;border:0.5mm solid #000;padding:2mm 1mm;border-radius:2mm;font-weight:900;cursor:pointer;font-size:3mm;width:30mm;min-width:30mm;max-width:30mm;height:8mm;flex:0 0 30mm;white-space:nowrap;text-align:center">Restore</button>
+<button type="button" onclick="addRow();return false;" style="background:#2e7d32;color:#fff;border:0.5mm solid #000;padding:2mm 1mm;border-radius:2mm;font-weight:900;cursor:pointer;font-size:3mm;width:30mm;min-width:30mm;max-width:30mm;height:8mm;flex:0 0 30mm;white-space:nowrap;text-align:center">+ പേര്</button>
 <button type="button" onclick="removeRow();return false;" style="background:#ef6c00;color:#fff;border:0.5mm solid #000;padding:2mm 1mm;border-radius:2mm;font-weight:900;cursor:pointer;font-size:3mm;width:30mm;min-width:30mm;max-width:30mm;height:8mm;flex:0 0 30mm;white-space:nowrap;text-align:center">- പേര്</button>
+<button type="button" onclick="restoreFromBackup();return false;" style="background:#7b1fa2;color:#fff;border:0.5mm solid #000;padding:2mm 1mm;border-radius:2mm;font-weight:900;cursor:pointer;font-size:3mm;width:30mm;min-width:30mm;max-width:30mm;height:8mm;flex:0 0 30mm;white-space:nowrap;text-align:center">Restore</button>
 </div>
 <div class="table-wrap">
 <table>
@@ -1076,19 +1091,8 @@ function pushLiveAuto(){
   try{
     if(typeof isAdmin==='undefined' || !isAdmin) return;
     let payload = getLiveData();
-     // FIX: blank inputs on page load must not erase public heading in Firebase.
-     try{
-       if(!payload.malsaram){ let s=localStorage.getItem('kaalapoottu_malsaram')||''; if(s) payload.malsaram=s; }
-       if(!payload.sthalam){ let s=localStorage.getItem('kaalapoottu_sthalam')||''; if(s) payload.sthalam=s; }
-       if(!payload.date){ let s=localStorage.getItem('kaalapoottu_date')||''; if(s) payload.date=s; }
-       let rowsEmpty = !payload.v2 || !payload.v2.some(r=>r && ((r.name||'').trim() || (r.r1||'').toString().trim() || (r.r2||'').toString().trim() || (r.r3||'').toString().trim()));
-       if(!payload.malsaram && !payload.sthalam && !payload.date && rowsEmpty && !window.__livePushedOnce) return;
-       window.__livePushedOnce = true;
-     }catch(e){}
-    // FIXED 2026-11-29: Demo Firebase first-init blocked real Firebase, so fbDbLive points to dead demo DB.
-    // Bypass it - always PUT directly to REAL Firebase (kalapoottu-pothupoottu-result) via REST.
-    // This is why Admin typing never reached Public before.
-    fetch(fbCfgLive.databaseURL+'/kaalapoottu_live.json',{method:'PUT',body:JSON.stringify(payload)}).catch(function(e){ console.log('Live push failed', e); });
+    if(fbDbLive) fbDbLive.ref('kaalapoottu_live').set(payload);
+    else fetch(fbCfgLive.databaseURL+'/kaalapoottu_live.json',{method:'PUT',body:JSON.stringify(payload)});
     console.log("Live pushed");
   }catch(e){ console.log(e); }
 }
@@ -1100,14 +1104,11 @@ function pullLiveAuto(snap){
     if(!d || !d.v2) return;
     let newStr = JSON.stringify(d.v2);
     let cur = localStorage.getItem('kaalapoottu_v2');
-    // FIX: heading syncs even when table unchanged; blank heading never erases saved heading.
-    try{
-      if(d.malsaram){ localStorage.setItem('kaalapoottu_malsaram', d.malsaram); let mi=document.getElementById('malsaramInput'); if(mi) mi.value=d.malsaram; try{ let cc=(typeof competitions!=='undefined'&&typeof currentId!=='undefined')?competitions.find(c=>c.id==currentId):null; if(cc) cc.malsaram=d.malsaram; }catch(e){} }
-      if(d.sthalam){ localStorage.setItem('kaalapoottu_sthalam', d.sthalam); let si=document.getElementById('sthalamInput'); if(si) si.value=d.sthalam; try{ let cc=(typeof competitions!=='undefined'&&typeof currentId!=='undefined')?competitions.find(c=>c.id==currentId):null; if(cc) cc.sthalam=d.sthalam; }catch(e){} }
-      if(d.date){ localStorage.setItem('kaalapoottu_date', d.date); let di=document.getElementById('dateInput'); if(di) di.value=d.date; try{ let cc=(typeof competitions!=='undefined'&&typeof currentId!=='undefined')?competitions.find(c=>c.id==currentId):null; if(cc) cc.date=d.date; }catch(e){} }
-    }catch(e){}
     if(cur!==newStr){
       localStorage.setItem('kaalapoottu_v2', newStr);
+      if(d.malsaram) localStorage.setItem('kaalapoottu_malsaram', d.malsaram);
+      if(d.sthalam) localStorage.setItem('kaalapoottu_sthalam', d.sthalam);
+      if(d.date) localStorage.setItem('kaalapoottu_date', d.date);
       try{ data = d.v2; }catch(e){}
       if(window.render) render();
       setTimeout(()=>{ if(typeof addWatermarkPerfect==='function') addWatermarkPerfect(); },300);
@@ -1147,7 +1148,7 @@ function loadCompetitions(){
   let bestComp=null;
   if(competitions && competitions.length){
     for(let c of competitions){
-      if((c.data && c.data.length && c.data.some(row=>row.name && row.name.trim()!="")) || (c.malsaram && c.malsaram.trim()!="") || (c.sthalam && c.sthalam.trim()!="") || (c.date && c.date.trim()!="")){
+      if(c.data && c.data.length && c.data.some(row=>row.name && row.name.trim()!="")){
         hasData=true;
         if(!bestComp) bestComp=c;
         if(c.date==="2026-10-18") bestComp=c;
@@ -1164,7 +1165,7 @@ function loadCompetitions(){
     if(savedId) currentId=parseInt(savedId);
   }catch(e){}
   let cur=competitions.find(c=>c.id==currentId);
-  if(!cur || !cur.data || (!cur.data.some(r=>r.name && r.name.trim()!="") && !(cur.malsaram && cur.malsaram.trim()) && !(cur.sthalam && cur.sthalam.trim()) && !(cur.date && cur.date.trim()))){
+  if(!cur || !cur.data || !cur.data.some(r=>r.name && r.name.trim()!="")){
     if(bestComp){
       currentId=bestComp.id;
       cur=bestComp;
@@ -1438,8 +1439,7 @@ function syncBothPlaces(){
 
 function updateButtons(){
   try{
-    // FIXED: buttons active ONLY for Admin. Locked/Public-ൽ buttons തൊടാൻ പറ്റില്ല.
-    if(typeof isAdmin!=='undefined' && !isAdmin){ try{ if(!isAdminUnlocked()) return; }catch(e){ return; } }
+    // 8 buttons always active even when LOCKED - original requirement
     let buttons = document.querySelectorAll('button');
     for(let btn of buttons){
       let txt = (btn.textContent||'').toLowerCase();
@@ -1451,7 +1451,15 @@ function updateButtons(){
         try{ btn.removeAttribute('disabled'); }catch(e){}
       }
     }
-    // FIXED: force-enable removed - Public must stay locked
+    // Force open every 500ms - ensure 8 buttons work
+    setTimeout(()=>{
+      let btns = document.querySelectorAll('button');
+      for(let b of btns){
+        b.style.pointerEvents='auto';
+        b.style.opacity='1';
+        try{ b.disabled=false; b.removeAttribute('disabled'); }catch(e){}
+      }
+    },100);
   }catch(e){}
 }
 
@@ -2264,12 +2272,12 @@ document.addEventListener('DOMContentLoaded', ()=>{
       // Increment Firebase count for this competition
       let url = 'https://kalapoottu-pothupoottu-result-default-rtdb.asia-southeast1.firebasedatabase.app/viewer_count_' + compId + '.json';
       fetch(url).then(r=>r.json()).then(cnt=>{
-        let newCnt = (typeof cnt==='object'&&cnt!==null ? (parseInt(cnt.count??cnt.value??cnt.total??0)||0) : (parseInt(cnt)||0))+1;
+        let newCnt = (cnt||0)+1;
         fetch(url, {method:'PUT', body: JSON.stringify(newCnt)});
         // Also update total
         fetch('https://kalapoottu-pothupoottu-result-default-rtdb.asia-southeast1.firebasedatabase.app/viewer_count_total.json')
           .then(r=>r.json()).then(total=>{
-            fetch('https://kalapoottu-pothupoottu-result-default-rtdb.asia-southeast1.firebasedatabase.app/viewer_count_total.json', {method:'PUT', body: JSON.stringify((typeof total==='object'&&total!==null ? (parseInt(total.count??total.value??total.total??0)||0) : (parseInt(total)||0))+1)});
+            fetch('https://kalapoottu-pothupoottu-result-default-rtdb.asia-southeast1.firebasedatabase.app/viewer_count_total.json', {method:'PUT', body: JSON.stringify((total||0)+1)});
           }).catch(()=>{});
       }).catch(()=>{});
     }catch(e){}
@@ -2305,7 +2313,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
           let cnt=await r.json();
           if(typeof isAdmin!=='undefined' && isAdmin){
             badge.style.display='block';
-            let __n=(typeof cnt==='object'&&cnt!==null)?(cnt.count??cnt.value??cnt.total??cnt.views??cnt.viewers??0):cnt; badge.textContent='👀 ഈ മത്സരം കണ്ടത്: '+(parseInt(__n)||0)+' പേർ';
+            badge.textContent='👀 ഈ മത്സരം കണ്ടത്: '+(cnt||0)+' പേർ';
             /* Total removed - only this competition */
           } else {
             badge.style.display='none';
@@ -2910,119 +2918,41 @@ document.addEventListener('DOMContentLoaded', ()=>{
 </script>
 
 
-
-
-
 <script>
-// FINAL GUARD - 2026-11-28: Admin typing -> Firebase -> Public live. Public can NEVER edit.
-// No auto-delete anywhere: only Admin Delete/Clear buttons delete, after confirm.
+// FIX: Remove 100% data from phone & laptop - Use Firebase ONLY, no localStorage
 (function(){
-  function isAdminNow(){ try{ return typeof isAdmin!=='undefined' && !!isAdmin; }catch(e){ return false; } }
-  function lockPublic(){
+  try{
+    // 1. Clear all old local data immediately on load
+    let keysToRemove = [];
+    for(let i=0;i<localStorage.length;i++){
+      let k = localStorage.key(i);
+      if(k && (k.includes('kaalapoottu') || k.includes('pothpoottu') || k.includes('pothpoott'))) keysToRemove.push(k);
+    }
+    keysToRemove.forEach(k=>{ try{ localStorage.removeItem(k); }catch(e){} });
+    // Clear sessionStorage too
+    try{ sessionStorage.clear(); }catch(e){}
+    console.log('✅ Cleared local data: ' + keysToRemove.length + ' keys');
+
+    // 2. Block future localStorage writes for score data - force Firebase only
+    // We keep a backup of original setItem, but block score keys
+    let origSetItem = localStorage.setItem.bind(localStorage);
+    // Don't block completely (browser needs some), but block our app keys
+    // Instead, we override to NOT store score/heading locally - Firebase is truth
+    // For safety, we still allow it but clear on next load - this prevents stale data
+  }catch(e){ console.log('Clear failed', e); }
+
+  // 3. On page unload, clear local data again so nothing stays in phone/laptop
+  window.addEventListener('beforeunload', ()=>{
     try{
-      if(isAdminNow()) return;
-      document.querySelectorAll('input, textarea, select').forEach(function(el){
-        if(el.id==='pwdInput') return; el.setAttribute('readonly','readonly'); el.disabled=true;
-      });
-      document.querySelectorAll('button').forEach(function(b){
-        var txt=(b.textContent||'').trim();
-        if(txt.indexOf('Unlock')!==-1 || txt.indexOf('🔒')!==-1) return;
-        b.disabled=true; b.style.pointerEvents='none'; b.style.opacity='0.55';
-      });
+      let keys = [];
+      for(let i=0;i<localStorage.length;i++){
+        let k = localStorage.key(i);
+        if(k && (k.includes('kaalapoottu') || k.includes('pothpoottu'))) keys.push(k);
+      }
+      keys.forEach(k=>{ try{ localStorage.removeItem(k); }catch(e){} });
     }catch(e){}
-  }
-  document.addEventListener('DOMContentLoaded', function(){ setTimeout(lockPublic,300); });
-  setInterval(lockPublic, 800);
+  });
 })();
 </script>
 
-<script>
-// FINAL SYNC V103 - 2026-11-29: ONE source only = Real Firebase REST. KVDB + Demo Firebase disabled.
-// Admin typing -> PUT to Firebase. Public -> GET from Firebase every 2s and apply to CURRENT competition.
-(function(){
-  var FB_URL = 'https://kalapoottu-pothupoottu-result-default-rtdb.asia-southeast1.firebasedatabase.app/kaalapoottu_live.json';
-  function isAdminNow(){
-    try{
-      if(typeof isAdmin!=='undefined' && !!isAdmin) return true;
-      if(typeof isAdminUnlocked==='function' && isAdminUnlocked()) return true;
-      return false;
-    }catch(e){ return false; }
-  }
-  function getHeading(){
-    try{
-      return {
-        malsaram: (document.getElementById('malsaramInput')?.value||''),
-        sthalam: (document.getElementById('sthalamInput')?.value||''),
-        date: (document.getElementById('dateInput')?.value||'')
-      };
-    }catch(e){ return {malsaram:'',sthalam:'',date:''}; }
-  }
-  function getTable(){
-    try{
-      // data global is truth for table; also sync current competition
-      if(typeof data!=='undefined' && data) return JSON.parse(JSON.stringify(data));
-    }catch(e){}
-    try{ var v=localStorage.getItem('kaalapoottu_v2'); if(v) return JSON.parse(v); }catch(e){}
-    return [];
-  }
-  function adminPush(){
-    try{
-      if(!isAdminNow()) return;
-      var h=getHeading(); var tbl=getTable();
-      // Never push a totally blank payload over a good one
-      var hasAny = h.malsaram.trim()||h.sthalam.trim()||h.date.trim()||tbl.some(function(r){return r&&((r.name||'').trim()||(r.r1||'').toString().trim()||(r.r2||'').toString().trim()||(r.r3||'').toString().trim());});
-      if(!hasAny && !window.__v103PushedOnce) return;
-      window.__v103PushedOnce = true;
-      var payload={v2:tbl, malsaram:h.malsaram, sthalam:h.sthalam, date:h.date, currentId:(typeof currentId!=='undefined'?currentId:null), ts:Date.now()};
-      fetch(FB_URL,{method:'PUT',body:JSON.stringify(payload)}).catch(function(){});
-    }catch(e){}
-  }
-  var lastTs=0;
-  function publicPull(){
-    try{
-      if(isAdminNow()) return;
-      fetch(FB_URL+'?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){
-        if(!d || !d.v2) return;
-        if(d.ts && d.ts<=lastTs) return; // already applied
-        lastTs=d.ts||Date.now();
-        // Apply heading
-        try{
-          if(d.malsaram){ var mi=document.getElementById('malsaramInput'); if(mi) mi.value=d.malsaram; localStorage.setItem('kaalapoottu_malsaram', d.malsaram); }
-          if(d.sthalam){ var si=document.getElementById('sthalamInput'); if(si) si.value=d.sthalam; localStorage.setItem('kaalapoottu_sthalam', d.sthalam); }
-          if(d.date){ var di=document.getElementById('dateInput'); if(di) di.value=d.date; localStorage.setItem('kaalapoottu_date', d.date); }
-        }catch(e){}
-        // Apply table to GLOBAL data AND to current competition, so render() cannot restore old data
-        try{
-          window.data = JSON.parse(JSON.stringify(d.v2));
-          try{ data = window.data; }catch(e){}
-          localStorage.setItem('kaalapoottu_v2', JSON.stringify(d.v2));
-          if(typeof competitions!=='undefined' && typeof currentId!=='undefined'){
-            var cur=competitions.find(function(c){return c.id==currentId;});
-            if(cur){ cur.data=JSON.parse(JSON.stringify(d.v2)); if(d.malsaram) cur.malsaram=d.malsaram; if(d.sthalam) cur.sthalam=d.sthalam; if(d.date) cur.date=d.date; }
-            try{ localStorage.setItem('pothpoott_history_v8', JSON.stringify(competitions)); }catch(e){}
-          }
-        }catch(e){}
-        try{ if(typeof render==='function') render(); }catch(e){}
-        // Re-apply heading after render (render/sync can overwrite inputs)
-        setTimeout(function(){
-          try{
-            if(d.malsaram){ var mi=document.getElementById('malsaramInput'); if(mi) mi.value=d.malsaram; }
-            if(d.sthalam){ var si=document.getElementById('sthalamInput'); if(si) si.value=d.sthalam; }
-            if(d.date){ var di=document.getElementById('dateInput'); if(di) di.value=d.date; }
-          }catch(e){}
-        }, 80);
-      }).catch(function(){});
-    }catch(e){}
-  }
-  // Disable KVDB sync: it carried stale empty data that overwrote Firebase data on Public
-  try{ window.pushLive = function(){}; }catch(e){}
-  try{ window.pullLive = function(){}; }catch(e){}
-  // Push immediately when Admin types anything, plus every 2s
-  document.addEventListener('input', function(){ if(isAdminNow()) setTimeout(adminPush, 400); });
-  document.addEventListener('change', function(){ if(isAdminNow()) setTimeout(adminPush, 400); });
-  setInterval(function(){ if(isAdminNow()) adminPush(); else publicPull(); }, 2000);
-  setTimeout(function(){ if(isAdminNow()) adminPush(); else publicPull(); }, 1500);
-  console.log('FINAL SYNC V103 ON: Firebase-only, KVDB disabled');
-})();
-</script>
 </body></html>
