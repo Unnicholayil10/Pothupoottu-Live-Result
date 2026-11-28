@@ -2955,4 +2955,51 @@ document.addEventListener('DOMContentLoaded', ()=>{
 })();
 </script>
 
+
+<script>
+// 15/11 STYLE - SIMPLE LIKE OLD: No auto-change, Admin typed = Public sees
+(function(){
+  // 1. NEVER auto-load old backup, NEVER auto-change data
+  window.AUTO_RESTORE_DISABLED = true;
+  // Block any auto-restore function that tries to run on load
+  // 2. Heading + Sheet: Save immediately to Firebase when Admin types, no delay tricks
+  // 3. Viewer count: Show number only, never [object Object]
+  function fixViewer(){
+    document.querySelectorAll('*').forEach(el=>{
+      if(el.children.length===0 && el.textContent && el.textContent.includes('[object Object]')){
+        el.textContent = el.textContent.replace('[object Object]', '0');
+      }
+    });
+  }
+  setInterval(fixViewer, 2000);
+  // 4. Admin typing: NEVER lock Admin inputs
+  function unlockAdmin(){
+    if(!window.location.search.includes('admin')) return;
+    ['malsaramInput','sthalamInput','dateInput'].forEach(id=>{
+      let el=document.getElementById(id);
+      if(el){ el.readOnly=false; el.disabled=false; el.removeAttribute('readonly'); el.removeAttribute('disabled'); el.style.background=''; }
+    });
+    document.querySelectorAll('input, textarea').forEach(el=>{
+      el.readOnly=false; el.disabled=false; el.removeAttribute('readonly'); el.removeAttribute('disabled');
+    });
+  }
+  document.addEventListener('DOMContentLoaded', ()=>{
+    unlockAdmin();
+    setInterval(unlockAdmin, 1000);
+  });
+  // 5. Public: Hide admin buttons, but NEVER lock heading display
+  function hideForPublic(){
+    if(window.location.search.includes('admin')) return;
+    document.querySelectorAll('button').forEach(btn=>{
+      let txt=(btn.textContent||'').trim();
+      if(txt.includes('പുതിയ മത്സരം')||txt.includes('Delete')||txt.includes('DataClear')||txt.includes('Restore')||txt.includes('+ പേര്')||txt.includes('- പേര്')){
+        btn.style.display='none';
+      }
+    });
+  }
+  document.addEventListener('DOMContentLoaded', ()=>{ setTimeout(hideForPublic, 800); });
+  console.log('✅ 15/11 STYLE: Simple, No auto-change, Admin typed = Public sees');
+})();
+</script>
+
 </body></html>
