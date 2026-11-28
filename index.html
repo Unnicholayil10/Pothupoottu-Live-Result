@@ -1085,8 +1085,10 @@ function pushLiveAuto(){
        if(!payload.malsaram && !payload.sthalam && !payload.date && rowsEmpty && !window.__livePushedOnce) return;
        window.__livePushedOnce = true;
      }catch(e){}
-    if(fbDbLive) fbDbLive.ref('kaalapoottu_live').set(payload);
-    else fetch(fbCfgLive.databaseURL+'/kaalapoottu_live.json',{method:'PUT',body:JSON.stringify(payload)});
+    // FIXED 2026-11-29: Demo Firebase first-init blocked real Firebase, so fbDbLive points to dead demo DB.
+    // Bypass it - always PUT directly to REAL Firebase (kalapoottu-pothupoottu-result) via REST.
+    // This is why Admin typing never reached Public before.
+    fetch(fbCfgLive.databaseURL+'/kaalapoottu_live.json',{method:'PUT',body:JSON.stringify(payload)}).catch(function(e){ console.log('Live push failed', e); });
     console.log("Live pushed");
   }catch(e){ console.log(e); }
 }
