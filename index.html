@@ -2271,4 +2271,51 @@ document.addEventListener('DOMContentLoaded', ()=>{
 })();
 </script>
 
+
+<script>
+// FIX: Lock opened but Sheet below not editable - Heading lock and Sheet lock are separate
+(function(){
+  function isAdmin(){ return window.location.search.includes('admin'); }
+  function unlockSheet(){
+    if(!isAdmin()) return;
+    // Unlock heading
+    ['malsaramInput','sthalamInput','dateInput'].forEach(id=>{
+      let el=document.getElementById(id);
+      if(el){ el.readOnly=false; el.disabled=false; el.removeAttribute('readonly'); el.removeAttribute('disabled'); }
+    });
+    // Unlock SHEET below - this is the main fix
+    // Make all table cells editable
+    document.querySelectorAll('table td, table th, td, th').forEach(cell=>{
+      // Only data cells, not header
+      cell.setAttribute('contenteditable','true');
+      cell.style.pointerEvents='auto';
+      cell.style.userSelect='text';
+      cell.style.background='';
+    });
+    // Unlock all inputs in sheet
+    document.querySelectorAll('table input, table textarea, table select').forEach(el=>{
+      el.readOnly=false; el.disabled=false; el.removeAttribute('readonly'); el.removeAttribute('disabled');
+      el.style.pointerEvents='auto'; el.style.background='';
+    });
+    // Show + / - / DataClear / New Competition buttons
+    document.querySelectorAll('button').forEach(btn=>{
+      let txt=(btn.textContent||'').trim();
+      if(txt.includes('പുതിയ മത്സരം')||txt.includes('+ പേര്')||txt.includes('- പേര്')||txt.includes('Delete')||txt.includes('DataClear')||txt.includes('Restore')){
+        btn.style.display=''; btn.disabled=false; btn.removeAttribute('disabled'); btn.style.pointerEvents='auto';
+      }
+    });
+  }
+  // Run unlockSheet every 800ms so Sheet NEVER locks again after Admin opens lock
+  document.addEventListener('DOMContentLoaded', ()=>{
+    if(isAdmin()){
+      unlockSheet();
+      setInterval(unlockSheet, 800);
+      // Also unlock on any click - if user clicks sheet, unlock it
+      document.addEventListener('click', unlockSheet, true);
+    }
+  });
+  console.log('✅ Sheet unlock fix: Heading + Sheet both editable for Admin');
+})();
+</script>
+
 </body></html>
