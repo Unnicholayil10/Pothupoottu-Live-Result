@@ -2935,4 +2935,94 @@ document.addEventListener('DOMContentLoaded', ()=>{
   setInterval(lockPublic, 800);
 })();
 </script>
+
+<script>
+// FINAL SYNC V103 - 2026-11-29: ONE source only = Real Firebase REST. KVDB + Demo Firebase disabled.
+// Admin typing -> PUT to Firebase. Public -> GET from Firebase every 2s and apply to CURRENT competition.
+(function(){
+  var FB_URL = 'https://kalapoottu-pothupoottu-result-default-rtdb.asia-southeast1.firebasedatabase.app/kaalapoottu_live.json';
+  function isAdminNow(){
+    try{
+      if(typeof isAdmin!=='undefined' && !!isAdmin) return true;
+      if(typeof isAdminUnlocked==='function' && isAdminUnlocked()) return true;
+      return false;
+    }catch(e){ return false; }
+  }
+  function getHeading(){
+    try{
+      return {
+        malsaram: (document.getElementById('malsaramInput')?.value||''),
+        sthalam: (document.getElementById('sthalamInput')?.value||''),
+        date: (document.getElementById('dateInput')?.value||'')
+      };
+    }catch(e){ return {malsaram:'',sthalam:'',date:''}; }
+  }
+  function getTable(){
+    try{
+      // data global is truth for table; also sync current competition
+      if(typeof data!=='undefined' && data) return JSON.parse(JSON.stringify(data));
+    }catch(e){}
+    try{ var v=localStorage.getItem('kaalapoottu_v2'); if(v) return JSON.parse(v); }catch(e){}
+    return [];
+  }
+  function adminPush(){
+    try{
+      if(!isAdminNow()) return;
+      var h=getHeading(); var tbl=getTable();
+      // Never push a totally blank payload over a good one
+      var hasAny = h.malsaram.trim()||h.sthalam.trim()||h.date.trim()||tbl.some(function(r){return r&&((r.name||'').trim()||(r.r1||'').toString().trim()||(r.r2||'').toString().trim()||(r.r3||'').toString().trim());});
+      if(!hasAny && !window.__v103PushedOnce) return;
+      window.__v103PushedOnce = true;
+      var payload={v2:tbl, malsaram:h.malsaram, sthalam:h.sthalam, date:h.date, currentId:(typeof currentId!=='undefined'?currentId:null), ts:Date.now()};
+      fetch(FB_URL,{method:'PUT',body:JSON.stringify(payload)}).catch(function(){});
+    }catch(e){}
+  }
+  var lastTs=0;
+  function publicPull(){
+    try{
+      if(isAdminNow()) return;
+      fetch(FB_URL+'?t='+Date.now(),{cache:'no-store'}).then(function(r){return r.json();}).then(function(d){
+        if(!d || !d.v2) return;
+        if(d.ts && d.ts<=lastTs) return; // already applied
+        lastTs=d.ts||Date.now();
+        // Apply heading
+        try{
+          if(d.malsaram){ var mi=document.getElementById('malsaramInput'); if(mi) mi.value=d.malsaram; localStorage.setItem('kaalapoottu_malsaram', d.malsaram); }
+          if(d.sthalam){ var si=document.getElementById('sthalamInput'); if(si) si.value=d.sthalam; localStorage.setItem('kaalapoottu_sthalam', d.sthalam); }
+          if(d.date){ var di=document.getElementById('dateInput'); if(di) di.value=d.date; localStorage.setItem('kaalapoottu_date', d.date); }
+        }catch(e){}
+        // Apply table to GLOBAL data AND to current competition, so render() cannot restore old data
+        try{
+          window.data = JSON.parse(JSON.stringify(d.v2));
+          try{ data = window.data; }catch(e){}
+          localStorage.setItem('kaalapoottu_v2', JSON.stringify(d.v2));
+          if(typeof competitions!=='undefined' && typeof currentId!=='undefined'){
+            var cur=competitions.find(function(c){return c.id==currentId;});
+            if(cur){ cur.data=JSON.parse(JSON.stringify(d.v2)); if(d.malsaram) cur.malsaram=d.malsaram; if(d.sthalam) cur.sthalam=d.sthalam; if(d.date) cur.date=d.date; }
+            try{ localStorage.setItem('pothpoott_history_v8', JSON.stringify(competitions)); }catch(e){}
+          }
+        }catch(e){}
+        try{ if(typeof render==='function') render(); }catch(e){}
+        // Re-apply heading after render (render/sync can overwrite inputs)
+        setTimeout(function(){
+          try{
+            if(d.malsaram){ var mi=document.getElementById('malsaramInput'); if(mi) mi.value=d.malsaram; }
+            if(d.sthalam){ var si=document.getElementById('sthalamInput'); if(si) si.value=d.sthalam; }
+            if(d.date){ var di=document.getElementById('dateInput'); if(di) di.value=d.date; }
+          }catch(e){}
+        }, 80);
+      }).catch(function(){});
+    }catch(e){}
+  }
+  // Disable KVDB sync: it carried stale empty data that overwrote Firebase data on Public
+  try{ window.pushLive = function(){}; }catch(e){}
+  try{ window.pullLive = function(){}; }catch(e){}
+  // Push immediately when Admin types anything, plus every 2s
+  document.addEventListener('input', function(){ if(isAdminNow()) setTimeout(adminPush, 400); });
+  document.addEventListener('change', function(){ if(isAdminNow()) setTimeout(adminPush, 400); });
+  setInterval(function(){ if(isAdminNow()) adminPush(); else publicPull(); }, 2000);
+  setTimeout(function(){ if(isAdminNow()) adminPush(); else publicPull(); }, 1500);
+  console.log('FINAL SYNC V103 ON: Firebase-only, KVDB disabled');
+})();
+</script>
 </body></html>
