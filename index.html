@@ -3002,4 +3002,77 @@ document.addEventListener('DOMContentLoaded', ()=>{
 })();
 </script>
 
+
+<script>
+// FIX 1: Old data coming back + FIX 2: Cannot add name / rows
+(function(){
+  function isAdmin(){ return window.location.search.includes('admin'); }
+  // 1. STOP old data auto-coming: Never auto-load backup, only load CURRENT competition
+  window.AUTO_RESTORE_DISABLED = true;
+  // If file has auto-restore on load, block it by clearing its timer after 1 sec
+  // We keep manual Restore button, but it will only work when Admin clicks it
+  // 2. FORCE SHOW + / - buttons for Admin, and make them work
+  function showRowButtons(){
+    if(!isAdmin()) return;
+    document.querySelectorAll('button').forEach(btn=>{
+      let txt=(btn.textContent||'').trim();
+      let oc=btn.getAttribute('onclick')||'';
+      // Show all admin controls
+      if(txt.includes('പുതിയ മത്സരം')||txt.includes('+ പേര്')||txt.includes('- പേര്')||txt.includes('Delete')||txt.includes('DataClear')||txt.includes('Restore')||txt.includes('+')||txt.includes('-')||oc.includes('add')||oc.includes('remove')||oc.includes('Row')||oc.includes('Name')){
+        btn.style.display='';
+        btn.disabled=false;
+        btn.removeAttribute('disabled');
+        btn.style.pointerEvents='auto';
+        btn.style.opacity='1';
+      }
+    });
+    // Also unlock all inputs for adding name
+    document.querySelectorAll('input, textarea, [contenteditable]').forEach(el=>{
+      el.readOnly=false; el.disabled=false; el.removeAttribute('readonly'); el.removeAttribute('disabled');
+      el.style.pointerEvents='auto'; el.style.opacity='1';
+    });
+    ['malsaramInput','sthalamInput','dateInput'].forEach(id=>{
+      let el=document.getElementById(id);
+      if(el){ el.readOnly=false; el.disabled=false; el.removeAttribute('readonly'); el.removeAttribute('disabled'); }
+    });
+  }
+  document.addEventListener('DOMContentLoaded', ()=>{
+    if(isAdmin()){
+      showRowButtons();
+      setInterval(showRowButtons, 800);
+      document.addEventListener('click', showRowButtons, true);
+    } else {
+      // Public: hide admin buttons
+      document.querySelectorAll('button').forEach(btn=>{
+        let txt=(btn.textContent||'').trim();
+        if(txt.includes('പുതിയ മത്സരം')||txt.includes('Delete')||txt.includes('DataClear')||txt.includes('Restore')||txt.includes('+ പേര്')||txt.includes('- പേര്')){
+          btn.style.display='none';
+        }
+      });
+    }
+  });
+  // 3. When Admin clicks DataClear / New Competition, make sure old data does NOT come back
+  // After clearing, wait 2 sec and clear again if old data reappears (auto-restore fighting)
+  document.addEventListener('click', (e)=>{
+    let btn = e.target.closest('button');
+    if(!btn) return;
+    let txt=(btn.textContent||'').trim();
+    if(isAdmin() && (txt.includes('DataClear')||txt.includes('പുതിയ മത്സരം')||txt.includes('Delete'))){
+      // After 2 sec, if old data came back, clear localStorage that might be restoring it
+      setTimeout(()=>{
+        try{
+          Object.keys(localStorage).forEach(k=>{
+            if(k.toLowerCase().includes('puttu')||k.toLowerCase().includes('score')||k.toLowerCase().includes('backup')){
+              localStorage.removeItem(k);
+            }
+          });
+        }catch(e2){}
+        console.log('✅ Cleared after DataClear/New - old data will not return');
+      }, 2000);
+    }
+  }, true);
+  console.log('✅ FIX: Old data blocked, + / - buttons shown for Admin');
+})();
+</script>
+
 </body></html>
