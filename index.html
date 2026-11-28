@@ -2318,4 +2318,34 @@ document.addEventListener('DOMContentLoaded', ()=>{
 })();
 </script>
 
+
+<script>
+// OLD OPTIONS: New Competition, Delete, DataClear, Add Row, Remove Row - for Admin only
+(function(){
+  function isAdminUrl(){ return window.location.search.includes('admin'); }
+  function showOldOptions(){
+    if(!isAdminUrl()) return;
+    // Only show after password (isAdmin true)
+    if(typeof window.isAdmin!=='undefined' && !window.isAdmin) return;
+    document.querySelectorAll('button').forEach(btn=>{
+      let txt=(btn.textContent||'').trim();
+      let oc=btn.getAttribute('onclick')||'';
+      if(txt.includes('പുതിയ മത്സരം')||txt.includes('Delete')||txt.includes('DataClear')||txt.includes('+ പേര്')||txt.includes('- പേര്')||txt.includes('Restore')||oc.includes('Delete')||oc.includes('DataClear')||oc.includes('restore')){
+        btn.style.display='';
+        btn.disabled=false;
+        btn.removeAttribute('disabled');
+        btn.style.pointerEvents='auto';
+        btn.style.opacity='1';
+      }
+    });
+  }
+  document.addEventListener('DOMContentLoaded', ()=>{
+    setInterval(()=>{
+      if(isAdminUrl()) showOldOptions();
+    }, 800);
+  });
+  console.log('✅ Old options: New Competition, Delete, DataClear, +/-, all for Admin');
+})();
+</script>
+
 </body></html>
