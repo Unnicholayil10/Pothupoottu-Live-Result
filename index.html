@@ -1,21 +1,6 @@
 <!DOCTYPE html>
 <html lang="ml"><head>
-<script>
-// FIXED: 100% remove old localStorage old Dale/place - only admin typed will save
-(function(){
-  try{
-    // One-time clear of old history that contains Valanchery old data
-    let h = localStorage.getItem('pothpoott_history_v8');
-    if(h && h.includes('')){
-      localStorage.removeItem('pothpoott_history_v8');
-      localStorage.removeItem('pothpoott_currentId_v8');
-      localStorage.removeItem('pothpoott_currentId');
-      localStorage.removeItem('kaalapoottu_v2');
-      console.log('Old Valanchery history cleared - fresh start');
-    }
-  }catch(e){}
-})();
-</script>
+
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <!-- LIVE READY: Upload this file to GitHub Pages/Netlify - Admin edits live for viewers - No Size Change -->
@@ -2930,41 +2915,44 @@ document.addEventListener('DOMContentLoaded', ()=>{
 </script>
 
 
+
+
+
 <script>
-// FIX: Remove 100% data from phone & laptop - Use Firebase ONLY, no localStorage
+// FINAL GUARD - 2026-11-28: Admin typing -> Firebase -> Public live. Public can NEVER edit.
+// No auto-delete anywhere: only Admin Delete/Clear buttons delete, after confirm.
 (function(){
-  try{
-    // 1. Clear all old local data immediately on load
-    let keysToRemove = [];
-    for(let i=0;i<localStorage.length;i++){
-      let k = localStorage.key(i);
-      if(k && (k.includes('kaalapoottu') || k.includes('pothpoottu') || k.includes('pothpoott'))) keysToRemove.push(k);
-    }
-    keysToRemove.forEach(k=>{ try{ localStorage.removeItem(k); }catch(e){} });
-    // Clear sessionStorage too
-    try{ sessionStorage.clear(); }catch(e){}
-    console.log('✅ Cleared local data: ' + keysToRemove.length + ' keys');
-
-    // 2. Block future localStorage writes for score data - force Firebase only
-    // We keep a backup of original setItem, but block score keys
-    let origSetItem = localStorage.setItem.bind(localStorage);
-    // Don't block completely (browser needs some), but block our app keys
-    // Instead, we override to NOT store score/heading locally - Firebase is truth
-    // For safety, we still allow it but clear on next load - this prevents stale data
-  }catch(e){ console.log('Clear failed', e); }
-
-  // 3. On page unload, clear local data again so nothing stays in phone/laptop
-  window.addEventListener('beforeunload', ()=>{
+  function isAdminNow(){ try{ return typeof isAdmin!=='undefined' && !!isAdmin; }catch(e){ return false; } }
+  function lockPublic(){
     try{
-      let keys = [];
-      for(let i=0;i<localStorage.length;i++){
-        let k = localStorage.key(i);
-        if(k && (k.includes('kaalapoottu') || k.includes('pothpoottu'))) keys.push(k);
-      }
-      keys.forEach(k=>{ try{ localStorage.removeItem(k); }catch(e){} });
+      if(isAdminNow()) return;
+      document.querySelectorAll('input, textarea, select').forEach(function(el){
+        if(el.id==='pwdInput') return;
+        el.setAttribute('readonly','readonly');
+        el.disabled = true;
+      });
+      document.querySelectorAll('button').forEach(function(b){
+        var txt=(b.textContent||'').trim();
+        var id=b.id||'';
+        if(id==='lockBtn' || txt.indexOf('Unlock')!==-1 || txt.indexOf('🔒')!==-1) return;
+        b.disabled = true;
+        b.style.pointerEvents='none';
+        b.style.opacity='0.55';
+      });
+      ['compSelect','historyBar'].forEach(function(id){
+        var el=document.getElementById(id); if(el) el.style.display='none';
+      });
+      document.querySelectorAll('button').forEach(function(b){
+        var txt=(b.textContent||'');
+        if(txt.indexOf('പുതിയ മത്സരം')!==-1 || txt.indexOf('Delete')!==-1 || txt.indexOf('DataClear')!==-1 || txt.indexOf('Restore')!==-1 || txt.indexOf('Backup')!==-1){ b.style.display='none'; }
+      });
     }catch(e){}
-  });
+  }
+  document.addEventListener('DOMContentLoaded', function(){ setTimeout(lockPublic, 300); });
+  setInterval(lockPublic, 800);
+  var _origToggle = window.toggleLock;
+  if(_origToggle){ window.toggleLock = function(){ var r=_origToggle.apply(this, arguments); setTimeout(lockPublic, 300); return r; }; }
+  console.log('FINAL GUARD ON: public read-only, no auto-delete, admin->Firebase->public');
 })();
 </script>
-
 </body></html>
