@@ -501,12 +501,12 @@ document.addEventListener('DOMContentLoaded', function(){
 </div>
 
 <div class="controls" style="display:flex;flex-wrap:nowrap;gap:2mm;align-items:center;justify-content:space-between;width:200mm;max-width:200mm;min-width:200mm;margin:2mm auto;padding:3mm 2mm;background:#ffffff;border:1mm solid #7a1f1f;border-radius:2mm">
+<button type="button" onclick="addRow();return false;" style="background:#2e7d32;color:#fff;border:0.5mm solid #000;padding:2mm 1mm;border-radius:2mm;font-weight:900;cursor:pointer;font-size:3mm;width:30mm;min-width:30mm;max-width:30mm;height:8mm;flex:0 0 30mm;white-space:nowrap;text-align:center">+ പേര്</button>
 <button type="button" onclick="createNewCompetition();return false;" style="background:#2196f3;color:#fff;border:0.5mm solid #000;padding:2mm 1mm;border-radius:2mm;font-weight:900;cursor:pointer;font-size:3mm;width:30mm;min-width:30mm;max-width:30mm;height:8mm;flex:0 0 30mm;white-space:nowrap;text-align:center">പുതിയ മത്സരം</button>
 <button type="button" onclick="deleteCompetition();return false;" style="background:#1976d2;color:#fff;border:0.5mm solid #000;padding:2mm 1mm;border-radius:2mm;font-weight:900;cursor:pointer;font-size:3mm;width:30mm;min-width:30mm;max-width:30mm;height:8mm;flex:0 0 30mm;white-space:nowrap;text-align:center">Delete</button>
 <button type="button" onclick="clearAll();return false;" title="Data Clear" style="background:#616161;color:#fff;border:0.5mm solid #000;padding:2mm 1mm;border-radius:2mm;font-weight:900;cursor:pointer;font-size:3mm;width:30mm;min-width:30mm;max-width:30mm;height:8mm;flex:0 0 30mm;white-space:nowrap;text-align:center">DataClear</button>
-<button type="button" onclick="addRow();return false;" style="background:#2e7d32;color:#fff;border:0.5mm solid #000;padding:2mm 1mm;border-radius:2mm;font-weight:900;cursor:pointer;font-size:3mm;width:30mm;min-width:30mm;max-width:30mm;height:8mm;flex:0 0 30mm;white-space:nowrap;text-align:center">+ പേര്</button>
-<button type="button" onclick="removeRow();return false;" style="background:#ef6c00;color:#fff;border:0.5mm solid #000;padding:2mm 1mm;border-radius:2mm;font-weight:900;cursor:pointer;font-size:3mm;width:30mm;min-width:30mm;max-width:30mm;height:8mm;flex:0 0 30mm;white-space:nowrap;text-align:center">- പേര്</button>
 <button type="button" onclick="restoreFromBackup();return false;" style="background:#7b1fa2;color:#fff;border:0.5mm solid #000;padding:2mm 1mm;border-radius:2mm;font-weight:900;cursor:pointer;font-size:3mm;width:30mm;min-width:30mm;max-width:30mm;height:8mm;flex:0 0 30mm;white-space:nowrap;text-align:center">Restore</button>
+<button type="button" onclick="removeRow();return false;" style="background:#ef6c00;color:#fff;border:0.5mm solid #000;padding:2mm 1mm;border-radius:2mm;font-weight:900;cursor:pointer;font-size:3mm;width:30mm;min-width:30mm;max-width:30mm;height:8mm;flex:0 0 30mm;white-space:nowrap;text-align:center">- പേര്</button>
 </div>
 <div class="table-wrap">
 <table>
@@ -1436,7 +1436,8 @@ function syncBothPlaces(){
 
 function updateButtons(){
   try{
-    // 8 buttons always active even when LOCKED - original requirement
+    // FIXED: buttons active ONLY for Admin. Locked/Public-ൽ buttons തൊടാൻ പറ്റില്ല.
+    if(typeof isAdmin!=='undefined' && !isAdmin){ try{ if(!isAdminUnlocked()) return; }catch(e){ return; } }
     let buttons = document.querySelectorAll('button');
     for(let btn of buttons){
       let txt = (btn.textContent||'').toLowerCase();
@@ -1448,15 +1449,7 @@ function updateButtons(){
         try{ btn.removeAttribute('disabled'); }catch(e){}
       }
     }
-    // Force open every 500ms - ensure 8 buttons work
-    setTimeout(()=>{
-      let btns = document.querySelectorAll('button');
-      for(let b of btns){
-        b.style.pointerEvents='auto';
-        b.style.opacity='1';
-        try{ b.disabled=false; b.removeAttribute('disabled'); }catch(e){}
-      }
-    },100);
+    // FIXED: force-enable removed - Public must stay locked
   }catch(e){}
 }
 
@@ -2927,32 +2920,17 @@ document.addEventListener('DOMContentLoaded', ()=>{
     try{
       if(isAdminNow()) return;
       document.querySelectorAll('input, textarea, select').forEach(function(el){
-        if(el.id==='pwdInput') return;
-        el.setAttribute('readonly','readonly');
-        el.disabled = true;
+        if(el.id==='pwdInput') return; el.setAttribute('readonly','readonly'); el.disabled=true;
       });
       document.querySelectorAll('button').forEach(function(b){
         var txt=(b.textContent||'').trim();
-        var id=b.id||'';
-        if(id==='lockBtn' || txt.indexOf('Unlock')!==-1 || txt.indexOf('🔒')!==-1) return;
-        b.disabled = true;
-        b.style.pointerEvents='none';
-        b.style.opacity='0.55';
-      });
-      ['compSelect','historyBar'].forEach(function(id){
-        var el=document.getElementById(id); if(el) el.style.display='none';
-      });
-      document.querySelectorAll('button').forEach(function(b){
-        var txt=(b.textContent||'');
-        if(txt.indexOf('പുതിയ മത്സരം')!==-1 || txt.indexOf('Delete')!==-1 || txt.indexOf('DataClear')!==-1 || txt.indexOf('Restore')!==-1 || txt.indexOf('Backup')!==-1){ b.style.display='none'; }
+        if(txt.indexOf('Unlock')!==-1 || txt.indexOf('🔒')!==-1) return;
+        b.disabled=true; b.style.pointerEvents='none'; b.style.opacity='0.55';
       });
     }catch(e){}
   }
-  document.addEventListener('DOMContentLoaded', function(){ setTimeout(lockPublic, 300); });
+  document.addEventListener('DOMContentLoaded', function(){ setTimeout(lockPublic,300); });
   setInterval(lockPublic, 800);
-  var _origToggle = window.toggleLock;
-  if(_origToggle){ window.toggleLock = function(){ var r=_origToggle.apply(this, arguments); setTimeout(lockPublic, 300); return r; }; }
-  console.log('FINAL GUARD ON: public read-only, no auto-delete, admin->Firebase->public');
 })();
 </script>
 </body></html>
