@@ -2917,7 +2917,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
     try{
       if(isAdminNow()) return;
       document.querySelectorAll('input, textarea, select').forEach(function(el){
-        if(el.id==='pwdInput') return; el.setAttribute('readonly','readonly'); el.disabled=true;
+        if(el.id==='pwdInput'||el.id==='adminEmailInput') return; el.setAttribute('readonly','readonly'); el.disabled=true;
       });
       document.querySelectorAll('button').forEach(function(b){
         var txt=(b.textContent||'').trim();
@@ -3104,5 +3104,25 @@ document.addEventListener('DOMContentLoaded', ()=>{
   console.log('SECURE AUTH V104 ON: Firebase Auth login, old passwords disabled');
 })();
 </script>
+
+<script>
+// FIX V104b: Email input must stay editable for Admin login (public lock was blocking it)
+(function(){
+  function freeEmail(){
+    try{
+      var e=document.getElementById('adminEmailInput');
+      if(e){ e.removeAttribute('readonly'); e.disabled=false; e.style.pointerEvents='auto'; e.style.opacity='1'; }
+      var p=document.getElementById('pwdInput');
+      if(p){ p.removeAttribute('readonly'); p.disabled=false; p.style.pointerEvents='auto'; p.style.opacity='1'; }
+      var b=document.getElementById('lockBtn');
+      if(b){ b.disabled=false; b.style.pointerEvents='auto'; b.style.opacity='1'; }
+    }catch(err){}
+  }
+  document.addEventListener('DOMContentLoaded', freeEmail);
+  setInterval(freeEmail, 500);
+  freeEmail();
+})();
+</script>
 </body>
+
 </html>
