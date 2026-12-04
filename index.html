@@ -1302,7 +1302,7 @@ function showPwdBox(){
  let b=document.getElementById("pwdBox"); if(!b) return;
  b.classList.remove("pwd-box-hidden"); b.classList.add("pwd-box-visible");
  let dot=document.getElementById("adminDot"); if(dot) dot.style.display="none";
- let inp=document.getElementById("pwdInput"); if(inp) inp.focus();
+ let inp=document.getElementById("adminEmailInput")||document.getElementById("pwdInput"); if(inp) inp.focus();
 }
 </script>
 
@@ -3106,21 +3106,21 @@ document.addEventListener('DOMContentLoaded', ()=>{
 </script>
 
 <script>
-// FIX V104b: Email input must stay editable for Admin login (public lock was blocking it)
+// FINAL FIX V104c - Login inputs must NEVER be locked. Runs last, after lockPublic.
 (function(){
-  function freeEmail(){
+  function freeLogin(){
     try{
-      var e=document.getElementById('adminEmailInput');
-      if(e){ e.removeAttribute('readonly'); e.disabled=false; e.style.pointerEvents='auto'; e.style.opacity='1'; }
-      var p=document.getElementById('pwdInput');
-      if(p){ p.removeAttribute('readonly'); p.disabled=false; p.style.pointerEvents='auto'; p.style.opacity='1'; }
+      ['adminEmailInput','pwdInput'].forEach(function(id){
+        var e=document.getElementById(id);
+        if(e){ e.removeAttribute('readonly'); e.disabled=false; e.readOnly=false; e.style.pointerEvents='auto'; e.style.opacity='1'; }
+      });
       var b=document.getElementById('lockBtn');
       if(b){ b.disabled=false; b.style.pointerEvents='auto'; b.style.opacity='1'; }
     }catch(err){}
   }
-  document.addEventListener('DOMContentLoaded', freeEmail);
-  setInterval(freeEmail, 500);
-  freeEmail();
+  document.addEventListener('DOMContentLoaded', freeLogin);
+  setInterval(freeLogin, 400);
+  freeLogin();
 })();
 </script>
 </body>
