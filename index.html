@@ -813,6 +813,7 @@ const firebaseConfig = {
 let db=null, liveRef=null, isLive=false;
 try{
   firebase.initializeApp(firebaseConfig);
+  firebase.auth().signInAnonymously();
   db=firebase.database();
   liveRef=db.ref('kaalapoottu/live_2024');
   isLive=true;
