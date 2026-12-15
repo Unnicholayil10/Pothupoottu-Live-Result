@@ -3140,7 +3140,6 @@ document.addEventListener('DOMContentLoaded', ()=>{
     if(document.getElementById('sthalamInput') && h.sthalam!==undefined) document.getElementById('sthalamInput').value = h.sthalam;
     if(document.getElementById('dateInput') && h.date!==undefined) document.getElementById('dateInput').value = h.date;
   }
-  // When admin types heading, save immediately to localStorage + Firebase
   var saving = false;
   function saveHeadingNow(){
     var h = getHeading();
@@ -3149,7 +3148,6 @@ document.addEventListener('DOMContentLoaded', ()=>{
       localStorage.setItem('kaalapoottu_sthalam', h.sthalam);
       localStorage.setItem('kaalapoottu_date', h.date);
     }catch(e){}
-    // Save to Firebase kaalapoottu_live without touching v2 table data
     if(saving) return; saving = true;
     try{
       fetch('https://kalapoottu-pothupoottu-result-default-rtdb.asia-southeast1.firebasedatabase.app/kaalapoottu_live.json')
@@ -3162,7 +3160,6 @@ document.addEventListener('DOMContentLoaded', ()=>{
         .catch(function(){})
         .finally(function(){ saving = false; });
     }catch(e){ saving = false; }
-    // Also try existing push function so other keys stay in sync
     try{ if(typeof pushLive==='function') setTimeout(pushLive, 300); }catch(e){}
   }
   ['malsaramInput','sthalamInput','dateInput'].forEach(function(id){
@@ -3176,22 +3173,17 @@ document.addEventListener('DOMContentLoaded', ()=>{
     el.addEventListener('change', saveHeadingNow);
     el.addEventListener('blur', saveHeadingNow);
   });
-  // Override pullLiveAuto LAST: never let pull overwrite heading admin just typed
   var origPull = window.pullLiveAuto;
   if(origPull){
     window.pullLiveAuto = function(snap){
       var before = getHeading();
       var result;
       try{ result = origPull(snap); }catch(e){}
-      // After pull, if admin typed heading recently OR heading inputs have non-empty value, restore admin heading
-      // Only allow pull to set heading when admin has NOT typed and inputs are empty
       setTimeout(function(){
         try{
           var cur = getHeading();
-          // If pull changed heading to old value while before had new value, restore before
           if(window._adminTypingHeading || (before.malsaram && cur.malsaram!==before.malsaram)){
             setHeading(before);
-            // Re-save the correct heading so Firebase also gets corrected
             saveHeadingNow();
           }
         }catch(e){}
@@ -3199,8 +3191,6 @@ document.addEventListener('DOMContentLoaded', ()=>{
       return result;
     };
   }
-  // Also block the 300ms localStorage heading restorer that was overwriting with old localStorage
-  // by keeping localStorage in sync on every input (done above).
   console.log('HEADING FIX APPLIED');
 })();
 </script>
