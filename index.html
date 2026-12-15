@@ -3126,7 +3126,7 @@ document.addEventListener('DOMContentLoaded', ()=>{
 </script>
 
 <script>
-// FIX 1+2: Heading + New Competition + Viewer Count - runs LAST
+// HEADING FIX ONLY - No other changes. This runs LAST so it wins over all earlier pullLiveAuto overrides.
 (function(){
   function getHeading(){
     return {
@@ -3140,83 +3140,68 @@ document.addEventListener('DOMContentLoaded', ()=>{
     if(document.getElementById('sthalamInput') && h.sthalam!==undefined) document.getElementById('sthalamInput').value = h.sthalam;
     if(document.getElementById('dateInput') && h.date!==undefined) document.getElementById('dateInput').value = h.date;
   }
-  function pushHeadingToFirebase(h, v2data){
+  // When admin types heading, save immediately to localStorage + Firebase
+  var saving = false;
+  function saveHeadingNow(){
+    var h = getHeading();
     try{
-      var payload = { malsaram: h.malsaram, sthalam: h.sthalam, date: h.date, ts: Date.now() };
-      if(v2data) payload.v2 = v2data;
-      // Also keep comps + currentId so reload keeps NEW competition, not old
-      try{ if(typeof competitions!=='undefined') payload.comps = competitions; }catch(e){}
-      try{ if(typeof currentId!=='undefined') payload.currentId = currentId; }catch(e){}
-      fetch('https://kalapoottu-pothupoottu-result-default-rtdb.asia-southeast1.firebasedatabase.app/kaalapoottu_live.json', {method:'PUT', body: JSON.stringify(payload)});
+      localStorage.setItem('kaalapoottu_malsaram', h.malsaram);
+      localStorage.setItem('kaalapoottu_sthalam', h.sthalam);
+      localStorage.setItem('kaalapoottu_date', h.date);
     }catch(e){}
-    try{ localStorage.setItem('kaalapoottu_malsaram', h.malsaram); localStorage.setItem('kaalapoottu_sthalam', h.sthalam); localStorage.setItem('kaalapoottu_date', h.date); }catch(e){}
+    // Save to Firebase kaalapoottu_live without touching v2 table data
+    if(saving) return; saving = true;
+    try{
+      fetch('https://kalapoottu-pothupoottu-result-default-rtdb.asia-southeast1.firebasedatabase.app/kaalapoottu_live.json')
+        .then(function(r){ return r.json(); })
+        .then(function(d){
+          d = d || {};
+          d.malsaram = h.malsaram; d.sthalam = h.sthalam; d.date = h.date; d.ts = Date.now();
+          return fetch('https://kalapoottu-pothupoottu-result-default-rtdb.asia-southeast1.firebasedatabase.app/kaalapoottu_live.json', {method:'PUT', body: JSON.stringify(d)});
+        })
+        .catch(function(){})
+        .finally(function(){ saving = false; });
+    }catch(e){ saving = false; }
+    // Also try existing push function so other keys stay in sync
     try{ if(typeof pushLive==='function') setTimeout(pushLive, 300); }catch(e){}
   }
-  // Heading typing -> save immediately
   ['malsaramInput','sthalamInput','dateInput'].forEach(function(id){
     var el = document.getElementById(id);
     if(!el) return;
-    el.addEventListener('input', function(){ window._adminTypingHeading = true; pushHeadingToFirebase(getHeading()); setTimeout(function(){ window._adminTypingHeading = false; }, 5000); });
-    el.addEventListener('change', function(){ pushHeadingToFirebase(getHeading()); });
-    el.addEventListener('blur', function(){ pushHeadingToFirebase(getHeading()); });
+    el.addEventListener('input', function(){
+      window._adminTypingHeading = true;
+      saveHeadingNow();
+      setTimeout(function(){ window._adminTypingHeading = false; }, 5000);
+    });
+    el.addEventListener('change', saveHeadingNow);
+    el.addEventListener('blur', saveHeadingNow);
   });
-  // Pull must not overwrite heading admin just typed
+  // Override pullLiveAuto LAST: never let pull overwrite heading admin just typed
   var origPull = window.pullLiveAuto;
   if(origPull){
     window.pullLiveAuto = function(snap){
       var before = getHeading();
-      var r; try{ r = origPull(snap); }catch(e){}
+      var result;
+      try{ result = origPull(snap); }catch(e){}
+      // After pull, if admin typed heading recently OR heading inputs have non-empty value, restore admin heading
+      // Only allow pull to set heading when admin has NOT typed and inputs are empty
       setTimeout(function(){
         try{
           var cur = getHeading();
+          // If pull changed heading to old value while before had new value, restore before
           if(window._adminTypingHeading || (before.malsaram && cur.malsaram!==before.malsaram)){
             setHeading(before);
-            pushHeadingToFirebase(before);
+            // Re-save the correct heading so Firebase also gets corrected
+            saveHeadingNow();
           }
         }catch(e){}
       }, 100);
-      return r;
+      return result;
     };
   }
-  // NEW COMPETITION: old function did NOT push to Firebase and did NOT reset viewer count,
-  // so after refresh old competition + old 58 count came back. This override fixes that.
-  var origCreate = window.createNewCompetition;
-  window.createNewCompetition = function(){
-    // Run original to create comp locally + prompt for name/place/date
-    var beforeCount = (typeof competitions!=='undefined') ? competitions.length : 0;
-    try{ if(origCreate) origCreate(); }catch(e){ return; }
-    try{
-      // If user cancelled prompt, competitions length unchanged -> do nothing
-      if(typeof competitions==='undefined' || competitions.length===beforeCount) return;
-      var cur = competitions.find(function(c){ return c.id==currentId; }) || competitions[0];
-      if(!cur) return;
-      // Set heading inputs to NEW competition
-      setHeading({malsaram: cur.malsaram||'', sthalam: cur.sthalam||'', date: cur.date||''});
-      // Reset viewer count for NEW competition to 0 in Firebase
-      try{
-        var compId = cur.id;
-        fetch('https://kalapoottu-pothupoottu-result-default-rtdb.asia-southeast1.firebasedatabase.app/viewer_count_' + compId + '.json', {method:'PUT', body: JSON.stringify(0)});
-        // Also reset generic live count so badge does not show old 58
-        fetch('https://kalapoottu-pothupoottu-result-default-rtdb.asia-southeast1.firebasedatabase.app/viewer_count_comp_live.json', {method:'PUT', body: JSON.stringify(0)});
-      }catch(e){}
-      // Save new heading + empty table + currentId to Firebase so refresh keeps NEW, not old
-      window._adminTypingHeading = true;
-      pushHeadingToFirebase({malsaram: cur.malsaram||'', sthalam: cur.sthalam||'', date: cur.date||''}, cur.data||[]);
-      // Also save currentId in every key the loader might read
-      try{
-        localStorage.setItem('pothpoott_currentId_v8', String(cur.id));
-        localStorage.setItem('kaalapoottu_currentId', String(cur.id));
-        localStorage.setItem('kaalapoottu_v2', JSON.stringify(cur.data||[]));
-      }catch(e){}
-      setTimeout(function(){ window._adminTypingHeading = false; }, 8000);
-      // Update badge immediately to 0
-      try{
-        var badge = document.getElementById('viewerCountBadge');
-        if(badge) badge.textContent = '👀 ഈ മത്സരം കണ്ടത്: 0 പേർ';
-      }catch(e){}
-    }catch(e){}
-  };
-  console.log('HEADING + NEW-COMP + VIEWER FIX APPLIED');
+  // Also block the 300ms localStorage heading restorer that was overwriting with old localStorage
+  // by keeping localStorage in sync on every input (done above).
+  console.log('HEADING FIX APPLIED');
 })();
 </script>
 </body>
